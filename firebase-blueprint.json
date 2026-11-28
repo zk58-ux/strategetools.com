@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private Google user profile, UI preferences, language, and saved method bookmarks.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email", "description": "Private user email" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "photoURL": { "type": "string", "description": "Google avatar URL" },
+        "settings": { "type": "object", "description": "UI settings (theme, density, fontScale, reduceMotion, language)" },
+        "bookmarkedMethodIds": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "settings", "bookmarkedMethodIds", "createdAt", "updatedAt"]
+    },
+    "AiMessage": {
+      "title": "AiMessage",
+      "description": "Synced AI Assistant conversation message.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "text": { "type": "string" },
+        "mode": { "type": "string", "enum": ["mentor", "mt5", "news"] },
+        "timestamp": { "type": "string" },
+        "sources": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "text", "mode", "timestamp", "sources", "createdAt"]
+    },
+    "NewsHistoryEntry": {
+      "title": "NewsHistoryEntry",
+      "description": "Synced index news search result.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "indexName": { "type": "string" },
+        "horizon": { "type": "string" },
+        "overview": { "type": "string" },
+        "items": { "type": "array", "items": { "type": "object" } },
+        "rawFallbackText": { "type": "string" },
+        "sources": { "type": "array", "items": { "type": "object" } },
+        "generatedAt": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "indexName", "horizon", "overview", "items", "sources", "generatedAt", "createdAt"]
+    },
+    "TradingMethodRecord": {
+      "title": "TradingMethodRecord",
+      "description": "Private draft or community-published paper trading method.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "title": { "type": "string" },
+        "author": { "type": "string" },
+        "category": { "type": "string", "enum": ["Indices", "Forex", "Crypto", "Matières Premières"] },
+        "instruments": { "type": "array", "items": { "type": "string" } },
+        "timeframe": { "type": "string" },
+        "style": { "type": "string", "enum": ["Scalping", "Intraday", "Swing"] },
+        "level": { "type": "string", "enum": ["Débutant", "Intermédiaire", "Avancé"] },
+        "summary": { "type": "string" },
+        "hypothesis": { "type": "string" },
+        "entryRules": { "type": "array", "items": { "type": "string" } },
+        "exitRules": { "type": "array", "items": { "type": "string" } },
+        "invalidationRules": { "type": "array", "items": { "type": "string" } },
+        "riskPerTrade": { "type": "string" },
+        "paperWinRate": { "type": "number" },
+        "paperRR": { "type": "string" },
+        "notes": { "type": "string" },
+        "chartSchema": { "type": "object" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "title", "author", "category", "instruments", "timeframe", "style", "level", "summary", "entryRules", "exitRules", "invalidationRules", "riskPerTrade", "paperWinRate", "paperRR", "isPublic", "createdAt", "updatedAt"]
+    },
+    "TraderAdviceRecord": {
+      "title": "TraderAdviceRecord",
+      "description": "Private or community trader experience advice.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["Compte Démo", "Gestion du Risque", "Psychologie & Volumes", "Capital de Départ", "Expérience & Discipline"] },
+        "author": { "type": "string" },
+        "experienceLabel": { "type": "string" },
+        "keyRule": { "type": "string" },
+        "details": { "type": "string" },
+        "linkedMethodId": { "type": "string" },
+        "linkedMethodTitle": { "type": "string" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "title", "category", "author", "experienceLabel", "keyRule", "details", "isPublic", "createdAt", "updatedAt"]
+    },
+    "CustomPatternRecord": {
+      "title": "CustomPatternRecord",
+      "description": "Personal chart pattern note.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "englishName": { "type": "string" },
+        "direction": { "type": "string", "enum": ["Haussier", "Baissier", "Continuation", "Neutre", "Chandeliers"] },
+        "categoryLabel": { "type": "string" },
+        "reliability": { "type": "string", "enum": ["Élevée", "Moyenne", "Variable"] },
+        "summary": { "type": "string" },
+        "psychology": { "type": "string" },
+        "entryTrigger": { "type": "string" },
+        "stopLossRule": { "type": "string" },
+        "targetRule": { "type": "string" },
+        "commonTraps": { "type": "array", "items": { "type": "string" } },
+        "bestTimeframes": { "type": "string" },
+        "svgVariant": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "direction", "summary", "svgVariant", "createdAt"]
+    },
+    "AlgoConfigRecord": {
+      "title": "AlgoConfigRecord",
+      "description": "Private or community-published algorithm configuration.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "name": { "type": "string" },
+        "author": { "type": "string" },
+        "description": { "type": "string" },
+        "linkedMethodTitle": { "type": "string" },
+        "instrument": { "type": "string" },
+        "timeframe": { "type": "string" },
+        "direction": { "type": "string", "enum": ["long", "short", "both"] },
+        "entrySignal": { "type": "string" },
+        "trendFilter": { "type": "string", "enum": ["none", "ema_200", "ema_50"] },
+        "emaFast": { "type": "number" },
+        "emaSlow": { "type": "number" },
+        "rsiPeriod": { "type": "number" },
+        "rsiThreshold": { "type": "number" },
+        "breakoutLookback": { "type": "number" },
+        "stopLossPct": { "type": "number" },
+        "takeProfitRR": { "type": "number" },
+        "riskPerTradePct": { "type": "number" },
+        "initialCapital": { "type": "number" },
+        "trailingMode": { "type": "string", "enum": ["fixed_rr", "trailing_2phases", "trailing_continu"] },
+        "atrPeriod": { "type": "number" },
+        "atrSlMultiplier": { "type": "number" },
+        "beTriggerAtr": { "type": "number" },
+        "trailingAtrGap": { "type": "number" },
+        "realisticIntrabar": { "type": "boolean" },
+        "spreadBps": { "type": "number" },
+        "riskMinPct": { "type": "number" },
+        "riskMaxPct": { "type": "number" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "name", "author", "instrument", "timeframe", "direction", "entrySignal", "trendFilter", "stopLossPct", "takeProfitRR", "riskPerTradePct", "initialCapital", "isPublic", "createdAt", "updatedAt"]
+    },
+    "LikeRecord": {
+      "title": "LikeRecord",
+      "description": "Per-user vote marker on a community method or advice.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "isPublic", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only profile, UI preferences, language, and bookmarks."
+    },
+    "/users/{userId}/aiMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/AiMessage" },
+      "description": "Owner-only synced AI Assistant conversation messages."
+    },
+    "/users/{userId}/newsHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/NewsHistoryEntry" },
+      "description": "Owner-only synced Index News lookups."
+    },
+    "/users/{userId}/draftMethods/{methodId}": {
+      "schema": { "$ref": "#/entities/TradingMethodRecord" },
+      "description": "Owner-only private trading method drafts."
+    },
+    "/users/{userId}/personalAdvice/{adviceId}": {
+      "schema": { "$ref": "#/entities/TraderAdviceRecord" },
+      "description": "Owner-only private experience notes."
+    },
+    "/users/{userId}/customPatterns/{patternId}": {
+      "schema": { "$ref": "#/entities/CustomPatternRecord" },
+      "description": "Owner-only custom chart patterns."
+    },
+    "/users/{userId}/algorithms/{algoId}": {
+      "schema": { "$ref": "#/entities/AlgoConfigRecord" },
+      "description": "Owner-only private created/modified algorithms."
+    },
+    "/communityMethods/{methodId}": {
+      "schema": { "$ref": "#/entities/TradingMethodRecord" },
+      "description": "Publicly readable trading methods; write/edit/delete restricted to authorUid."
+    },
+    "/communityMethods/{methodId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/LikeRecord" },
+      "description": "Publicly countable likes; create/delete restricted to owner userId."
+    },
+    "/communityAdvice/{adviceId}": {
+      "schema": { "$ref": "#/entities/TraderAdviceRecord" },
+      "description": "Publicly readable trader advice; write/edit/delete restricted to authorUid."
+    },
+    "/communityAdvice/{adviceId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/LikeRecord" },
+      "description": "Publicly countable likes; create/delete restricted to owner userId."
+    },
+    "/communityAlgorithms/{algoId}": {
+      "schema": { "$ref": "#/entities/AlgoConfigRecord" },
+      "description": "Publicly readable community algorithms; write/edit/delete restricted to authorUid."
+    }
+  }
+}

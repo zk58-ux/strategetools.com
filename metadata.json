@@ -1,0 +1,6 @@
+{
+  "name": "Stratège — Boîte à Outils & Méthodes de Trading",
+  "description": "Plateforme gratuite pour traders débutants et confirmés : calculateurs de position et de risque, atlas des figures chartistes, méthodes communautaires, simulateur et créateur d'algorithmes, et assistant IA macro/crypto et MetaTrader 5.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,424 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny for any unlisted path
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['fr', 'en', 'es', 'pt', 'tr', 'ar', 'zh', 'ko', 'ru'];
+    }
+
+    function isValidSettings(s) {
+      return s is map
+        && s.keys().hasAll(['theme', 'density', 'fontScale', 'reduceMotion', 'language'])
+        && s.keys().hasOnly(['theme', 'density', 'fontScale', 'reduceMotion', 'language'])
+        && (s.theme in ['light', 'dark', 'system'])
+        && (s.density in ['comfortable', 'compact'])
+        && (s.fontScale in ['normal', 'large'])
+        && (s.reduceMotion is bool)
+        && isValidLanguage(s.language);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'photoURL', 'settings', 'bookmarkedMethodIds', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'settings', 'bookmarkedMethodIds', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isOptionalString(data.email, 200)
+        && isOptionalString(data.displayName, 120)
+        && isOptionalString(data.photoURL, 500)
+        && isValidSettings(data.settings)
+        && (data.bookmarkedMethodIds is list) && data.bookmarkedMethodIds.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiMessage(data, userId) {
+      return data.keys().hasAll(['uid', 'role', 'text', 'mode', 'timestamp', 'sources', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'role', 'text', 'mode', 'timestamp', 'sources', 'createdAt'])
+        && data.uid == userId
+        && (data.role in ['user', 'assistant'])
+        && isNonEmptyString(data.text, 15000)
+        && (data.mode in ['mentor', 'mt5', 'news'])
+        && isNonEmptyString(data.timestamp, 40)
+        && (data.sources is list) && data.sources.size() <= 12
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNewsHistory(data, userId) {
+      return data.keys().hasAll(['uid', 'indexName', 'horizon', 'overview', 'items', 'rawFallbackText', 'sources', 'generatedAt', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'indexName', 'horizon', 'overview', 'items', 'rawFallbackText', 'sources', 'generatedAt', 'createdAt'])
+        && data.uid == userId
+        && isNonEmptyString(data.indexName, 120)
+        && isNonEmptyString(data.horizon, 120)
+        && isOptionalString(data.overview, 4000)
+        && (data.items is list) && data.items.size() <= 12
+        && isOptionalString(data.rawFallbackText, 6000)
+        && (data.sources is list) && data.sources.size() <= 12
+        && isNonEmptyString(data.generatedAt, 60)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChartSchemaMap(cs) {
+      return cs == null || (
+        cs is map
+        && cs.keys().hasAll(['presetName', 'candles', 'hLines', 'trendLines', 'zones', 'markers'])
+        && cs.keys().hasOnly(['presetName', 'candles', 'hLines', 'trendLines', 'zones', 'markers'])
+        && isOptionalString(cs.presetName, 80)
+        && (cs.candles is list) && cs.candles.size() <= 80
+        && (cs.hLines is list) && cs.hLines.size() <= 20
+        && (cs.trendLines is list) && cs.trendLines.size() <= 20
+        && (cs.zones is list) && cs.zones.size() <= 20
+        && (cs.markers is list) && cs.markers.size() <= 30
+      );
+    }
+
+    function isValidMethod(data, expectedUid, expectedPublic) {
+      return data.keys().hasAll([
+          'authorUid', 'title', 'author', 'category', 'instruments', 'timeframe',
+          'style', 'level', 'summary', 'hypothesis', 'entryRules', 'exitRules',
+          'invalidationRules', 'riskPerTrade', 'paperWinRate', 'paperRR',
+          'notes', 'chartSchema', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorUid', 'title', 'author', 'category', 'instruments', 'timeframe',
+          'style', 'level', 'summary', 'hypothesis', 'entryRules', 'exitRules',
+          'invalidationRules', 'riskPerTrade', 'paperWinRate', 'paperRR',
+          'notes', 'chartSchema', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.authorUid == expectedUid
+        && isNonEmptyString(data.title, 180)
+        && isNonEmptyString(data.author, 100)
+        && (data.category in ['Indices', 'Forex', 'Crypto', 'Matières Premières'])
+        && (data.instruments is list) && data.instruments.size() <= 15
+        && isNonEmptyString(data.timeframe, 20)
+        && (data.style in ['Scalping', 'Intraday', 'Swing'])
+        && (data.level in ['Débutant', 'Intermédiaire', 'Avancé'])
+        && isOptionalString(data.summary, 2000)
+        && isOptionalString(data.hypothesis, 2000)
+        && (data.entryRules is list) && data.entryRules.size() <= 25
+        && (data.exitRules is list) && data.exitRules.size() <= 25
+        && (data.invalidationRules is list) && data.invalidationRules.size() <= 25
+        && isNonEmptyString(data.riskPerTrade, 100)
+        && (data.paperWinRate is number) && data.paperWinRate >= 0 && data.paperWinRate <= 100
+        && isNonEmptyString(data.paperRR, 40)
+        && isOptionalString(data.notes, 3000)
+        && isValidChartSchemaMap(data.chartSchema)
+        && data.isPublic == expectedPublic
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdvice(data, expectedUid, expectedPublic) {
+      return data.keys().hasAll([
+          'authorUid', 'title', 'category', 'author', 'experienceLabel',
+          'keyRule', 'details', 'linkedMethodId', 'linkedMethodTitle',
+          'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorUid', 'title', 'category', 'author', 'experienceLabel',
+          'keyRule', 'details', 'linkedMethodId', 'linkedMethodTitle',
+          'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.authorUid == expectedUid
+        && isNonEmptyString(data.title, 180)
+        && (data.category in ['Compte Démo', 'Gestion du Risque', 'Psychologie & Volumes', 'Capital de Départ', 'Expérience & Discipline'])
+        && isNonEmptyString(data.author, 100)
+        && isNonEmptyString(data.experienceLabel, 100)
+        && isNonEmptyString(data.keyRule, 200)
+        && isNonEmptyString(data.details, 5000)
+        && isOptionalString(data.linkedMethodId, 128)
+        && isOptionalString(data.linkedMethodTitle, 180)
+        && data.isPublic == expectedPublic
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomPattern(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'name', 'englishName', 'direction', 'categoryLabel', 'reliability',
+          'summary', 'psychology', 'entryTrigger', 'stopLossRule', 'targetRule',
+          'commonTraps', 'bestTimeframes', 'svgVariant', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'englishName', 'direction', 'categoryLabel', 'reliability',
+          'summary', 'psychology', 'entryTrigger', 'stopLossRule', 'targetRule',
+          'commonTraps', 'bestTimeframes', 'svgVariant', 'createdAt'
+        ])
+        && data.uid == userId
+        && isNonEmptyString(data.name, 140)
+        && isOptionalString(data.englishName, 140)
+        && (data.direction in ['Haussier', 'Baissier', 'Continuation', 'Neutre', 'Chandeliers'])
+        && isOptionalString(data.categoryLabel, 140)
+        && (data.reliability in ['Élevée', 'Moyenne', 'Variable'])
+        && isNonEmptyString(data.summary, 3000)
+        && isOptionalString(data.psychology, 2000)
+        && isOptionalString(data.entryTrigger, 1000)
+        && isOptionalString(data.stopLossRule, 1000)
+        && isOptionalString(data.targetRule, 1000)
+        && (data.commonTraps is list) && data.commonTraps.size() <= 15
+        && isOptionalString(data.bestTimeframes, 100)
+        && isNonEmptyString(data.svgVariant, 60)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAlgorithm(data, expectedUid, expectedPublic) {
+      return data.keys().hasAll([
+          'authorUid', 'name', 'author', 'description', 'linkedMethodTitle',
+          'instrument', 'timeframe', 'direction', 'entrySignal', 'trendFilter',
+          'emaFast', 'emaSlow', 'rsiPeriod', 'rsiThreshold', 'breakoutLookback',
+          'stopLossPct', 'takeProfitRR', 'riskPerTradePct', 'initialCapital',
+          'trailingMode', 'atrPeriod', 'atrSlMultiplier', 'beTriggerAtr',
+          'trailingAtrGap', 'realisticIntrabar', 'spreadBps', 'riskMinPct',
+          'riskMaxPct', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorUid', 'name', 'author', 'description', 'linkedMethodTitle',
+          'instrument', 'timeframe', 'direction', 'entrySignal', 'trendFilter',
+          'emaFast', 'emaSlow', 'rsiPeriod', 'rsiThreshold', 'breakoutLookback',
+          'stopLossPct', 'takeProfitRR', 'riskPerTradePct', 'initialCapital',
+          'trailingMode', 'atrPeriod', 'atrSlMultiplier', 'beTriggerAtr',
+          'trailingAtrGap', 'realisticIntrabar', 'spreadBps', 'riskMinPct',
+          'riskMaxPct', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.authorUid == expectedUid
+        && isNonEmptyString(data.name, 160)
+        && isNonEmptyString(data.author, 100)
+        && isOptionalString(data.description, 2000)
+        && isOptionalString(data.linkedMethodTitle, 180)
+        && isNonEmptyString(data.instrument, 60)
+        && isNonEmptyString(data.timeframe, 20)
+        && (data.direction in ['long', 'short', 'both'])
+        && isNonEmptyString(data.entrySignal, 60)
+        && (data.trendFilter in ['none', 'ema_200', 'ema_50'])
+        && (data.emaFast is number) && data.emaFast > 0 && data.emaFast <= 500
+        && (data.emaSlow is number) && data.emaSlow > 0 && data.emaSlow <= 1000
+        && (data.rsiPeriod is number) && data.rsiPeriod > 0 && data.rsiPeriod <= 200
+        && (data.rsiThreshold is number) && data.rsiThreshold >= 1 && data.rsiThreshold <= 99
+        && (data.breakoutLookback is number) && data.breakoutLookback >= 1 && data.breakoutLookback <= 500
+        && (data.stopLossPct is number) && data.stopLossPct >= 0.01 && data.stopLossPct <= 50
+        && (data.takeProfitRR is number) && data.takeProfitRR >= 0.1 && data.takeProfitRR <= 50
+        && (data.riskPerTradePct is number) && data.riskPerTradePct >= 0.05 && data.riskPerTradePct <= 25
+        && (data.initialCapital is number) && data.initialCapital >= 10 && data.initialCapital <= 100000000
+        && (data.trailingMode in ['fixed_rr', 'trailing_2phases', 'trailing_continu'])
+        && (data.atrPeriod is number) && data.atrPeriod >= 1 && data.atrPeriod <= 200
+        && (data.atrSlMultiplier is number) && data.atrSlMultiplier >= 0.1 && data.atrSlMultiplier <= 20
+        && (data.beTriggerAtr is number) && data.beTriggerAtr >= 0.05 && data.beTriggerAtr <= 20
+        && (data.trailingAtrGap is number) && data.trailingAtrGap >= 0.05 && data.trailingAtrGap <= 20
+        && (data.realisticIntrabar is bool)
+        && (data.spreadBps is number) && data.spreadBps >= 0 && data.spreadBps <= 500
+        && (data.riskMinPct is number) && data.riskMinPct >= 0.05 && data.riskMinPct <= 25
+        && (data.riskMaxPct is number) && data.riskMaxPct >= 0.05 && data.riskMaxPct <= 25
+        && data.isPublic == expectedPublic
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLike(data, userId) {
+      return data.keys().hasAll(['uid', 'isPublic', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'isPublic', 'createdAt'])
+        && data.uid == userId
+        && data.isPublic == true
+        && data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Private User Workspace (PII & Cross-Device Sync)
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isEmailVerified() && isValidId(userId)
+        && isValidUserProfile(request.resource.data, userId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(userId) && isEmailVerified() && isValidId(userId)
+        && isValidUserProfile(request.resource.data, userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId) && isEmailVerified();
+
+      match /aiMessages/{messageId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isEmailVerified() && isValidId(messageId)
+          && isValidAiMessage(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time;
+        allow update: if isOwner(userId) && isEmailVerified() && isValidId(messageId)
+          && isValidAiMessage(request.resource.data, userId)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId) && isEmailVerified();
+      }
+
+      match /newsHistory/{entryId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isEmailVerified() && isValidId(entryId)
+          && isValidNewsHistory(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time;
+        allow update: if isOwner(userId) && isEmailVerified() && isValidId(entryId)
+          && isValidNewsHistory(request.resource.data, userId)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId) && isEmailVerified();
+      }
+
+      match /draftMethods/{methodId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isEmailVerified() && isValidId(methodId)
+          && isValidMethod(request.resource.data, userId, false)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(userId) && isEmailVerified() && isValidId(methodId)
+          && isValidMethod(request.resource.data, userId, false)
+          && request.resource.data.authorUid == resource.data.authorUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId) && isEmailVerified();
+      }
+
+      match /personalAdvice/{adviceId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isEmailVerified() && isValidId(adviceId)
+          && isValidAdvice(request.resource.data, userId, false)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(userId) && isEmailVerified() && isValidId(adviceId)
+          && isValidAdvice(request.resource.data, userId, false)
+          && request.resource.data.authorUid == resource.data.authorUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId) && isEmailVerified();
+      }
+
+      match /customPatterns/{patternId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isEmailVerified() && isValidId(patternId)
+          && isValidCustomPattern(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time;
+        allow update: if isOwner(userId) && isEmailVerified() && isValidId(patternId)
+          && isValidCustomPattern(request.resource.data, userId)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId) && isEmailVerified();
+      }
+
+      match /algorithms/{algoId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isEmailVerified() && isValidId(algoId)
+          && isValidAlgorithm(request.resource.data, userId, false)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(userId) && isEmailVerified() && isValidId(algoId)
+          && isValidAlgorithm(request.resource.data, userId, false)
+          && request.resource.data.authorUid == resource.data.authorUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId) && isEmailVerified();
+      }
+    }
+
+    // ===============================================================
+    // Public Community Collections (Author-Owned Writes, Public Read)
+    // ===============================================================
+
+    match /communityMethods/{methodId} {
+      allow get: if resource.data.isPublic == true;
+      allow list: if resource.data.isPublic == true;
+      allow create: if isEmailVerified() && isValidId(methodId)
+        && isValidMethod(request.resource.data, request.auth.uid, true)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isEmailVerified() && isValidId(methodId)
+        && resource.data.authorUid == request.auth.uid
+        && isValidMethod(request.resource.data, request.auth.uid, true)
+        && request.resource.data.authorUid == resource.data.authorUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isEmailVerified() && resource.data.authorUid == request.auth.uid;
+
+      match /likes/{userId} {
+        allow get: if resource.data.isPublic == true;
+        allow list: if resource.data.isPublic == true;
+        allow create: if isOwner(userId) && isEmailVerified() && isValidId(userId)
+          && isValidLike(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isEmailVerified();
+      }
+    }
+
+    match /communityAdvice/{adviceId} {
+      allow get: if resource.data.isPublic == true;
+      allow list: if resource.data.isPublic == true;
+      allow create: if isEmailVerified() && isValidId(adviceId)
+        && isValidAdvice(request.resource.data, request.auth.uid, true)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isEmailVerified() && isValidId(adviceId)
+        && resource.data.authorUid == request.auth.uid
+        && isValidAdvice(request.resource.data, request.auth.uid, true)
+        && request.resource.data.authorUid == resource.data.authorUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isEmailVerified() && resource.data.authorUid == request.auth.uid;
+
+      match /likes/{userId} {
+        allow get: if resource.data.isPublic == true;
+        allow list: if resource.data.isPublic == true;
+        allow create: if isOwner(userId) && isEmailVerified() && isValidId(userId)
+          && isValidLike(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isEmailVerified();
+      }
+    }
+
+    match /communityAlgorithms/{algoId} {
+      allow get: if resource.data.isPublic == true;
+      allow list: if resource.data.isPublic == true;
+      allow create: if isEmailVerified() && isValidId(algoId)
+        && isValidAlgorithm(request.resource.data, request.auth.uid, true)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isEmailVerified() && isValidId(algoId)
+        && resource.data.authorUid == request.auth.uid
+        && isValidAlgorithm(request.resource.data, request.auth.uid, true)
+        && request.resource.data.authorUid == resource.data.authorUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isEmailVerified() && resource.data.authorUid == request.auth.uid;
+    }
+  }
+}
